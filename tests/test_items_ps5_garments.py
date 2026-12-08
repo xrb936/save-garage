@@ -1,6 +1,6 @@
 """The 1,466 garments the game kept on a PS5 (itemcatalog's PS5-KEPT GARMENTS): in the catalogue as game-tagged wardrobe
 garments with their joaat-verified internal names and no display text, picked up by Unlock all clothing
-(items.clothing_ids), accepted by items.apply, and within the item budget (money.ITEM_MAX) for both characters at once.
+(items.clothing_ids), accepted by items.apply, and added for both characters at once.
 On test_outfits' small synthetic save (nothing here comes from a real save); when the research notes are on this
 machine, also checked against the kept and rejected lists themselves."""
 import pathlib
@@ -88,24 +88,25 @@ class Apply(unittest.TestCase):
             self.assertTrue(set(KEPT[who]) <= have[who])
         self.assertEqual(T.code(lambda: items.apply(b, {'add': [{'owner': 'jason', 'item': KEPT['lucia'][0]}]})), 'not_offered')
         self.assertEqual(savedit.apply(out, {'items': {'add': some}}), (out, []))
-        # Unlock all clothing for both: every catalogue garment, the PS5-kept ones included, within the budget
+        # Unlock all clothing for both: every catalogue garment, the PS5-kept ones included
         out, log = savedit.apply(b, {'items': items.clothing_choice()})
         st = items.clothing_status(out)
         self.assertEqual((st['lucia']['missing'], st['jason']['missing']), (0, 0))
         r = {c['key']: c for c in items.read(out)['characters']}
         for who in ('lucia', 'jason'):
-            self.assertLessEqual(r[who]['items'], M.ITEM_MAX)
+            self.assertLessEqual(r[who]['items'], 5328)  # historical fixture size
             self.assertTrue(set(items.clothing_ids(who)) <= set(r[who]['have']))
 
-    def test_budget_still_holds(self):
-        """A character with no room left: adding a PS5-kept garment is refused with item_limit, nothing written."""
-        b = T.save()
-        saved = items.ITEM_MAX
-        try:
-            items.ITEM_MAX = T.chars(b)['lucia']['items']
-            self.assertEqual(T.code(lambda: items.apply(b, {'add': [{'owner': 'lucia', 'item': KEPT['lucia'][0]}]})), 'item_limit')
-        finally:
-            items.ITEM_MAX = saved
+    def test_large_inventory_can_add_a_garment(self):
+        for index, who in enumerate(('lucia', 'jason')):
+            with self.subTest(who=who):
+                b = synth.fill_inventory(T.save(), index)
+                edit = {'items': {'add': [{'owner': who, 'item': KEPT[who][0]}]}}
+                out, _ = savedit.apply(b, edit)
+                character = items.read(out)['characters'][index]
+                self.assertEqual(character['items'], 10001)
+                self.assertIn(KEPT[who][0], character['have'])
+                self.assertEqual(savedit.apply(out, edit), (out, []))
 
 
 if __name__ == '__main__':

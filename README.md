@@ -171,8 +171,8 @@ it does takes a single click. The headline features:
   **Discover all** reaches every vehicle in the compendium. Change the **licence plate** of a car already parked in your
   garage. Nothing is bought and no money is spent.
 - **Unlock all clothing, and the saved outfits.** The **Wardrobe** adds every garment, in every colour, for Lucia and
-  Jason, and **Unlock all clothing for both** picks the lot in one click (on a nearly full save it picks as many as fit
-  within 4,095 inventory slots and says how many were left out). **Saved outfits** drops ready-made outfits,
+  Jason. **Unlock all clothing for both** picks every eligible garment and warns if either character would exceed
+  the usual 4,095 inventory slots. **Saved outfits** drops ready-made outfits,
   18 more of Lucia's and seven more of Jason's among them, into each character's outfit slots, up to the 10 the game
   shows (PS5-tested for both: the game lists them and they can be worn).
 - **Max your money.** Set the bank, Family Savings and cash for both characters to what the game allows, with **Make it
@@ -713,7 +713,7 @@ backups or GarlicSaves sign-in.
   are an experimental option on the Money tab, off by default, until a PS5 shows the game spends them. Since 1.32.1
   Save Garage adds at most 100 stacks ($8,500,000 on top of the boxes): a player who filled the bank to $273,630,000,
   3,218 stacks, found the game nearly froze whenever it paid, until the bank went back to its own boxes (issue #21).
-  Each stack also takes one inventory slot, and Save Garage always leaves 300 free. An early save, before the story
+  Each extra stack takes one inventory slot. An early save, before the story
   gives the bank its $85,000 box, has no stacks. A bank already past its boxes shows how much of it is in stacks, and
   **Make it spendable** sets it to what its boxes hold, emptying the stacks; that also fixes a save with thousands of
   them. Cash stays at the $20,000 wallet.
@@ -729,7 +729,7 @@ backups or GarlicSaves sign-in.
   sporting tactical rifles, both bats, and Lucia's civilian pistol. Guns come without ammo (buy or pick some up, then
   refill it on the Ammo tab); the grenade and sticky bomb come with 5 and 4. A gun the compendium doesn't list yet is
   added to it too, as the game does, which can raise STANDARD ISSUE WEAPONS and the 100% figure. Nothing a character
-  has is changed, each gun takes a few inventory slots (300 are always left free), and an inventory that already
+  has is changed, each gun takes a few inventory slots, and an inventory that already
   breaks one of the game's rules is left alone. Tested on a PS5: the guns show up in the loadout, as guns you buy do.
 - **More guns (experimental).** Under **More guns**, guns whose default parts come from game-written saves, or (since
   1.51.0) from the game's own item data. The Hillinger M306 TMR (the m14ebr model) is one: the game sells it in the gun

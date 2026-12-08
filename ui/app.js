@@ -10,9 +10,6 @@
   // the script runs (document.currentScript is null later); null from an engine that doesn't add it. See onState.
   const PAGE_VERSION = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || null; } catch { return null; } })();
   const nf = new Intl.NumberFormat('en-US');
-  // the most Items entries the game itself is known to have written for one character (pull request #89: a PS5 save
-  // with 4,850 after in-game weapon purchases); itemMax (5,328) is what a contributor's PS5 loaded
-  const ITEM_SEEN = 4850;
   const nf2 = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2});
   const main = $('#main'), routeEl = $('#route'), statusEl = $('#status'), pendingEl = $('#pending'), toastEl = $('#toast');
   // an icon from the sprite in index.html (Lucide, plus the gun, ammo and road signs drawn for Save Garage); flip: mirrored right to left
@@ -209,7 +206,7 @@
     save_inventory_damaged: 'This character’s inventory already breaks a rule the game keeps, such as an item listed twice, so it is left alone to keep it safe.',
     save_not_repairable: 'This character’s inventory breaks a rule that can’t be repaired safely, so it is left as it is.',
     save_inventory_ok: 'This character’s inventory already keeps the game’s rules, so there is nothing to fix.',
-    save_item_limit: 'There isn’t room in the inventory for all of these. Save Garage fills a character’s inventory up to 5,328 slots, the most a save has been tested with on a PS5. Pick fewer.',
+    save_item_limit: 'There isn’t room in the inventory for all of these.',
     save_not_offered: 'That item can’t be added to this character. Reload the page and try again.',
     save_standout_character: 'This save doesn’t say which character it was made as, so standout weapons can’t be added to it. Try a save the game wrote itself.',
     save_weapons_lost: 'Nothing was written: the edit would have lost or changed a weapon, finish or part the save already has. Please report it.',
@@ -3473,7 +3470,7 @@
     const open = (M?.characters || []).filter(c => !c.problem).flatMap(c => c.missing.map(x => [c.key, x.id]));
     const left = open.filter(([who, id]) => !(picks[who] || []).includes(id)).length;
     const head = `<div class="group consumables" id="missing-ammo"><div class="section-head">
-        <p>Adds ordinary ammo types a character isn’t carrying yet, at a full load. Each type takes one inventory slot, up to ${nf.format(M?.itemMax ?? 5328)} in all. Grenades, sticky bombs, Molotovs and Flash Grenades come with their weapons under Add guns, so they aren’t listed here.</p>
+        <p>Adds ordinary ammo types a character isn’t carrying yet, at a full load. Each type takes one inventory slot. Grenades, sticky bombs, Molotovs and Flash Grenades come with their weapons under Add guns, so they aren’t listed here.</p>
         <p class="note">New in this version, not tested on a PS5 yet: grenade launcher, flare gun, RPG and speargun ammo and the Coil Shocker charge. Their full load isn’t known, so they come with as many as a game save holds.</p></div>`;
     if (!M) return head + '<div class="callout">This part of the save can’t be read yet.</div></div>';
     const acts = `<div class="row cons-acts"><button class="btn small" data-act="mammo-all" ${left ? '' : 'disabled'}>Add all missing</button>
@@ -3482,7 +3479,7 @@
       const who = `<span id="mammo-who-${c.key}">${person(c.key, c.name)}</span>`;
       if (c.problem) return `<div class="field consfield"><div class="name">${who}<span class="help">${esc(ERR['save_' + c.problem] || ERR.save_layout_changed)}</span></div><div class="inputs"></div></div>`;
       if (!c.missing.length) return `<div class="field consfield"><div class="name">${who}<span class="help">Carries every standard ammo type already.</span></div><div class="inputs"></div></div>`;
-      const mine = new Set(picks[c.key] || []), room = (c.itemsFree ?? 0) - missingAmmoRows(s.file, c.key) - consRows(s.file, c.key);
+      const mine = new Set(picks[c.key] || []), room = (c.itemsFree ?? Infinity) - missingAmmoRows(s.file, c.key) - consRows(s.file, c.key);
       const cards = c.missing.map(x => {
         const on = mine.has(x.id), id = `mammo-${c.key}-${x.id}`;
         const btn = (act, text, cls, off) => `<button class="btn small${cls}" id="${id}-b" data-act="${act}" data-who="${c.key}" data-id="${x.id}" aria-labelledby="${id}-b ${id}-n mammo-who-${c.key}" ${off ? 'disabled' : ''}>${text}</button>`;
@@ -3500,7 +3497,7 @@
     if (a === 'mammo-all') {
       for (const c of M?.characters || []) {
         if (c.problem) continue;
-        let room = Math.max(0, (c.itemsFree ?? 0) - consRows(s.file, c.key));
+        let room = Math.max(0, (c.itemsFree ?? Infinity) - consRows(s.file, c.key));
         const ids = c.missing.filter(() => room-- > 0).map(x => x.id);
         if (ids.length) d.missingAmmo[c.key] = ids; else delete d.missingAmmo[c.key];
       }
@@ -3553,7 +3550,7 @@
       const who = `<span id="cons-who-${c.key}">${person(c.key, c.name)}</span>`;
       // TODO(pb-): the character's problem and the no-room refusal use mg3Problem until the shared pb- problem card lands
       if (c.problem) return `<section class="mg3-who consfield"><h3>${who}</h3>${mg3Problem('cons-read', esc(ERR['save_' + c.problem] || ERR.save_layout_changed), '')}</section>`;
-      const mine = new Set(picks[c.key] || []), room = (c.itemsFree ?? 0) - consAdds(c, mine) - missingAmmoRows(s.file, c.key);
+      const mine = new Set(picks[c.key] || []), room = (c.itemsFree ?? Infinity) - consAdds(c, mine) - missingAmmoRows(s.file, c.key);
       const blocked = room < 1 && c.consumables.some(x => x.state === 'add' && !mine.has(x.id));
       const items = c.consumables.map(x => {
         const on = mine.has(x.id), id = `cons-${c.key}-${x.id}`, now = on ? x.max : x.value;
@@ -3577,7 +3574,7 @@
     if (a === 'cons-all') {
       for (const c of C?.characters || []) {
         if (c.problem) continue;
-        let room = Math.max(0, (c.itemsFree ?? 0) - missingAmmoRows(s.file, c.key));
+        let room = Math.max(0, (c.itemsFree ?? Infinity) - missingAmmoRows(s.file, c.key));
         const ids = c.consumables.filter(x => x.state === 'raise' || (x.state === 'add' && room-- > 0)).map(x => x.id);
         if (ids.length) d.consumables[c.key] = ids; else delete d.consumables[c.key];
       }
@@ -3629,7 +3626,7 @@
     const list = gunModeAvail(c, mode);
     const slots = list.filter(g => picked.has(g.id)).reduce((a, g) => a + g.rows, 0);
     const total = gunTotalSlots(c, picks);
-    return picked.size ? `${picked.size} picked, using ${nf.format(slots)} of the ${nf.format(c.itemsFree)} free inventory slots${total > slots ? ` (${nf.format(total)} in all)` : ''}.` : 'None picked yet.';
+    return picked.size ? `${picked.size} picked, using ${nf.format(slots)} inventory slots${total > slots ? ` (${nf.format(total)} in all)` : ''}.` : 'None picked yet.';
   };
   function gunsSection(s, d) {
     const G = d.guns, picks = draftOf(s.file).guns || {};
@@ -3640,7 +3637,7 @@
     const head = `<div class="group guns"><div class="section-head"><h2>Add guns</h2>${riskTag('experimental')}
         <p class="mg3-lead">Give Lucia or Jason guns they don’t have yet. Tick the ones you want.</p></div>
         <details class="mg3-about" data-keep="mg3AboutGuns" ${S.keep.mg3AboutGuns ? 'open' : ''}><summary>${ic('chevron-down')}<span>How adding guns works</span></summary><div class="mg3-about-body">
-        <p>Adds guns a character doesn’t have yet, each with the kit and default parts the game gives a gun you buy. Tested on a PS5: a Duke 1922 added this way was in the car’s trunk, and Jason took it and carried it. Only guns whose parts Save Garage has seen the game write are offered, and nothing a character already has is changed. Each gun takes a few inventory slots, up to ${nf.format(G?.itemMax ?? 5328)} in all.</p>
+        <p>Adds guns a character doesn’t have yet, each with the kit and default parts the game gives a gun you buy. Tested on a PS5: a Duke 1922 added this way was in the car’s trunk, and Jason took it and carried it. Only guns whose parts Save Garage has seen the game write are offered, and nothing a character already has is changed. Each gun takes a few inventory slots.</p>
         <p>Guns come without ammo: buy some in the game, or pick some up, and refill it here next time.${amounts.length === 2 ? ` Grenades and sticky bombs come with ${nf.format(amounts[0])} and ${nf.format(amounts[1])}, as many as the game gave when they were bought.` : ''} A gun the compendium doesn’t list yet is added to it too, as the game does, which can raise STANDARD ISSUE WEAPONS and the 100% figure.</p></div>`;
     if (!G) return head + '<div class="callout">This part of the save can’t be read yet.</div></div>';
     // 1.53.0: on a PS5 no added gun showed up in the weapon wheel, so adding a gun row is behind this switch (kept in this browser)
@@ -3661,8 +3658,9 @@
       if (c.left?.length) pb += mg3Problem('guns-left', `<span>${c.left.length === 1 ? '1 gun is left out: the character has its ammo but not the gun, and no save has shown that yet.' : `${nf.format(c.left.length)} guns are left out: the character has their ammo but not the guns, and no save has shown that yet.`}</span>
           <span class="mg3-names" data-no-i18n>${esc(c.left.map(g => g.label).filter(Boolean).join(', '))}</span>`,
         'Get the gun in the game (buy it or pick it up), save, and download again. Nothing else here changes.');
-      if (c.items > (G.itemLimit ?? 4095)) pb += mg3Problem('guns-slots', `More than the ${nf.format(G.itemLimit ?? 4095)} slots most saves stay under. The game itself has saved ${nf.format(ITEM_SEEN)} for one character, and a ${nf.format(G.itemMax ?? 5328)}-slot save loaded on a PS5 in a contributor’s test.`,
-        'Nothing has to be done. If the game has trouble loading the save, add fewer guns or finishes.');   // a long Items array: over the usual size, not damaged
+      const advice = inventoryAdvice(inventorySlots(s.file, c.key), G);
+      if (advice) pb += mg3Problem('guns-slots', esc(advice),
+        'Nothing has to be done. If the game has trouble loading the save, add fewer guns or finishes.');
       return `<div class="field gunfield"><div class="name">${person(c.key, c.name)}${help ? `<span class="help">${help}</span>` : ''}</div><div class="inputs">${pb}${ctl}</div></div>`;
     }).join('');
     // Copy guns between Lucia and Jason (experimental)
@@ -5687,7 +5685,7 @@
       || num(a, 3) - num(b, 3) || a.sub.localeCompare(b.sub) || a.id.localeCompare(b.id));
     byCat.npc?.sort((a, b) => (a.wb ? 0 : 1) - (b.wb ? 0 : 1) || (a.wb || a.wm)[0].localeCompare((b.wb || b.wm)[0]) || a.name.localeCompare(b.name));
     for (const l of Object.values(fits)) l.sort((a, b) => rank(a) - rank(b) || anon(a) - anon(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-    return (WDX = {byId, byCat, fits, guns: C.guns, max: C.itemMax, limit: C.itemLimit});
+    return (WDX = {byId, byCat, fits, guns: C.guns});
   }
   // what a character has (GET /api/items), with sets for the lookups
   function wdChar(file, who) {
@@ -5876,15 +5874,15 @@
       ${acts ? `<div class="wd3-problem-acts">${acts}</div>` : ''}</div></div>`;
   // Lucia or Jason, as two big toggles (every part but the Outfit editor, which has them as its step 1)
   function wd3Who(s, who) {
-    const X = WDX, card = k => {
+    const card = k => {
       const ck = wdChar(s.file, k), n = wdPickCount(s.file, k);
-      const slots = ck && !ck.problem ? (k === 'lucia' ? luciaSlots(s.file) : ck.items + wdEstimate(s.file, k).rows + consRows(s.file, 'jason') + missingAmmoRows(s.file, 'jason') + ofRows(s.file, 'jason')) : null;
+      const slots = ck && !ck.problem ? inventorySlots(s.file, k) : null;
       return `<button type="button" class="wd-who-card wd3-who-card${who === k ? ' is-on' : ''} is-${k}" data-act="wd-who" data-who="${k}" aria-pressed="${who === k}">
         <img class="wd-who-bg" src="art/${k}-portrait-1200.webp" alt="" aria-hidden="true" decoding="async">
         <span class="wd-who-inner">
           <img class="wd-who-av" src="art/${k}-avatar-256.webp" alt="" width="48" height="48" decoding="async">
           <span class="wd-who-txt"><span class="wd-who-nm" data-no-i18n>${whoName(k)}</span>
-            ${slots != null ? `<span class="wd-who-sub" title="${esc(T('Inventory slots'))}" data-no-i18n>${nf.format(slots)} / ${nf.format(X.max)}</span>` : ''}</span>
+            ${slots != null ? `<span class="wd-who-sub" title="${esc(T('Inventory slots'))}" data-no-i18n>${nf.format(slots)}</span>` : ''}</span>
           ${n ? `<span class="m fig" data-no-i18n>${nf.format(n)}</span>` : ''}
           ${who === k ? `<span class="wd3-who-on" aria-hidden="true">${ic('check')}</span>` : ''}
         </span></button>`;
@@ -6582,21 +6580,21 @@
   // live 4-tile capacity HUD: picked edits, inventory slots, outfit slots left, and save / Autosave size. 1.53.0: the
   // tiles sit at the end of the section, their warnings (warn: true) above the part, where they are seen
   function wdSummary(s, warnOnly = false) {
-    const who = S.wd.who, c = wdChar(s.file, who), X = WDX;
+    const who = S.wd.who, c = wdChar(s.file, who);
     if (!c || c.problem) return '';
     // the whole save's size and Lucia's slots count the Garage's picks too: they go in her inventory, and in the same file
-    const e = wdEstimate(s.file, who), z = editSize(s.file), n = wdPickCount(s.file, who);
-    const slots = who === 'lucia' ? luciaSlots(s.file) : c.items + e.rows + consRows(s.file, 'jason') + missingAmmoRows(s.file, 'jason') + ofRows(s.file, 'jason');
+    const z = editSize(s.file), n = wdPickCount(s.file, who);
+    const slots = inventorySlots(s.file, who);
     const oc = ofChar(s.file, who), lim = ofLimit(s.file), projFree = oc && !oc.problem ? Math.max(0, Math.min(lim, ofLeft(s.file, who))) : null;
     const usedOutfits = projFree != null ? Math.max(0, lim - projFree) : null;
-    const bar = (val, lim2, cls = '', soft = null) => {
+    const bar = (val, lim2, cls = '') => {
       const pct = lim2 > 0 ? Math.min(100, Math.round(100 * val / lim2)) : 0;
-      const tone = val > lim2 ? 'is-over' : (soft != null ? val > soft : pct >= 85) ? 'is-warn' : cls;
+      const tone = val > lim2 ? 'is-over' : pct >= 85 ? 'is-warn' : cls;
       return `<span class="ga-bar" aria-hidden="true"><span class="${tone}" style="width:${pct}%"></span></span>`;
     };
     const tiles = [
       `<span class="ga-stat${n ? ' is-active' : ''}"><span class="ga-stat-top"><span class="lbl">Picked</span><b class="fig" data-no-i18n>${nf.format(n)}</b></span>${bar(n ? 1 : 0, 1, 'is-gold')}<small>${z.add ? esc(`About ${kb(z.add)} KB more, ${mb(z.size)} MB in all`) : n ? esc(n === 1 ? '1 change not saved yet' : `${nf.format(n)} changes not saved yet`) : 'No changes yet'}</small></span>`,
-      `<span class="ga-stat${slots > X.max ? ' is-over' : slots > X.limit ? ' is-active' : ''}"><span class="ga-stat-top"><span class="lbl">Inventory slots</span><b class="fig">${esc(`${nf.format(slots)} of ${nf.format(X.max)}`)}</b></span>${bar(slots, X.max, 'is-cool', X.limit)}<small>${esc(`${nf.format(Math.max(0, X.max - slots))} free`)}</small></span>`,
+      inventoryTile(slots),
       projFree != null ? `<span class="ga-stat"><span class="ga-stat-top"><span class="lbl">Outfit slots left</span><b class="fig">${esc(`${nf.format(projFree)} of ${nf.format(lim)}`)}</b></span>${bar(usedOutfits, lim, 'is-cool')}<small>${esc(`${nf.format(usedOutfits)} of ${nf.format(lim)} used`)}</small></span>` : '',
       z.limit
         ? `<span class="ga-stat${z.size > z.limit ? ' is-over' : n ? ' is-active' : ''}"><span class="ga-stat-top"><span class="lbl">Size</span><b class="fig">${esc(`${mb(z.size)} / ${mb(z.limit)} MB`)}</b></span>${bar(z.size, z.limit)}<small>${z.add ? esc(`About ${kb(z.add)} KB more, ${mb(z.size)} MB in all`) : n ? esc(`${nf.format(n)} picked`) : esc(`The Autosave can hold at most ${mb(z.limit)} MB.`)}</small></span>`
@@ -6604,8 +6602,8 @@
     ].filter(Boolean);
     const warn = [];
     if (z.limit && z.add && z.size > z.limit) warn.push(`<div class="callout danger">${esc(`The Autosave can hold at most ${mb(z.limit)} MB. That’s more than the Autosave can take. Pick fewer items, or add them to a manual save instead.`)}</div>${autosaveNote(s.file)}`);
-    if (slots > X.max) warn.push(`<div class="callout danger">${esc(`More than Save Garage adds: at most ${nf.format(X.max)} slots. Pick fewer items.`)}</div>`);
-    else if (slots > X.limit) warn.push(`<div class="callout">${esc(`More than the ${nf.format(X.limit)} slots most saves stay under. The game itself has saved ${nf.format(ITEM_SEEN)} for one character, and a ${nf.format(X.max)}-slot save loaded on a PS5 in a contributor’s test.`)}</div>`);
+    const advice = inventoryAdvice(slots, S.catalog);
+    if (advice) warn.push(`<div class="callout">${esc(advice)}</div>`);
     return warnOnly ? warn.join('') : `<div class="wd-stats ga-hud">${tiles.join('')}</div>`;
   }
 
@@ -6896,30 +6894,15 @@
     for (const [c] of WD_CATS) if (!WD_ADD_ALL_SKIP.has(c)) add(c);
   }
   // every garment the catalogue has for each character (the wardrobe list: clothing, accessories and the game's piercings; engine items.clothing_ids)
-  // A garment is one inventory row, so the picks stop where the character's inventory would pass the slots most saves
-  // stay under (WDX.limit, 4,095): on a nearly full save, for example a 100% save, everything that fits goes in, in
-  // catalogue order (the long-known garments first, the ones confirmed later on a PS5 after them), and the toast says
-  // how many were left out, instead of the whole edit being refused for going over the limit.
-  function wdClothingSlots(file, who) {
-    const c = wdChar(file, who);
-    if (!c || c.problem) return null;
-    return who === 'lucia' ? luciaSlots(file)
-      : c.items + wdEstimate(file, who).rows + consRows(file, who) + missingAmmoRows(file, who) + ofRows(file, who);
-  }
   function wdAddClothing(file) {
-    let left = 0;
     for (const who of ['lucia', 'jason']) {
-      const used = wdClothingSlots(file, who);   // null: the inventory's size isn't known, so no cap (as before)
-      let room = used == null ? Infinity : Math.max(0, (WDX.limit ?? 4095) - used);
       const keys = new Set(wdPicks(file, who).map(p => p.item));
       for (const [c, , clothing] of WD_CATS)
         if (clothing || c === 'piercings') for (const e of wdOffered(file, who, c)) {
           if (e.l !== 4 || keys.has(e.id) || !wdBulkOK(e)) continue;
-          if (room <= 0) { left++; continue; }
-          wdSet(file, who, e, '', true); keys.add(e.id); room--;
+          wdSet(file, who, e, '', true); keys.add(e.id);
         }
     }
-    if (left) toast(`${nf.format(left)} garments didn’t fit: the inventory is nearly full, so Save Garage added as many as fit within ${nf.format(WDX.limit ?? 4095)} slots.`);
   }
   // re-render the section after a change of picks; a click on a single box only touches its row and the counts
   function wdRender(full) {
@@ -6935,10 +6918,7 @@
         if (n && !m && inner) (inner.querySelector('.wd3-who-on') || inner).insertAdjacentHTML(inner.querySelector('.wd3-who-on') ? 'beforebegin' : 'beforeend', `<span class="m fig" data-no-i18n>${nf.format(n)}</span>`);
         else if (m) { if (n) m.textContent = nf.format(n); else m.remove(); }
         const sub = inner?.querySelector('.wd-who-sub'), ck = wdChar(s.file, k);
-        if (sub && ck && !ck.problem && WDX) {
-          const sl = k === 'lucia' ? luciaSlots(s.file) : ck.items + wdEstimate(s.file, k).rows + consRows(s.file, 'jason') + missingAmmoRows(s.file, 'jason') + ofRows(s.file, 'jason');
-          sub.textContent = `${nf.format(sl)} / ${nf.format(WDX.max)}`;
-        }
+        if (sub && ck && !ck.problem) sub.textContent = nf.format(inventorySlots(s.file, k));
       }
       const tabsEl = $('.wd-tabs');
       if (tabsEl && WDX) {
@@ -9483,19 +9463,28 @@
     const base = R?.size || G?.size || s?.size || 0;
     return {add, size: base + add + (add ? 16 : 0), limit: R?.sizeLimit ?? G?.sizeLimit ?? s?.sizeLimit ?? null};
   }
-  // Lucia's inventory slots after every pick: the Garage's rows and her Wardrobe rows go in the same inventory
-  function luciaSlots(file) {
-    const R = S.items[file], G = S.garage[file], c = R && !R.failed ? wdChar(file, 'lucia') : null;
-    const base = c && !c.problem ? c.items : G && !G.failed && !G.problem ? G.items : null;
-    if (base == null) return null;
-    return base + (c && !c.problem && WDX ? wdEstimate(file, 'lucia').rows : 0) + (G && !G.failed && !G.problem ? gaEstimate(file).rows : 0) + consRows(file, 'lucia')
-      + missingAmmoRows(file, 'lucia') + ofRows(file, 'lucia');
+  // Estimated inventory entries after picks across the tabs. Garage rows belong to Lucia.
+  function inventorySlots(file, who) {
+    const detail = S.detail[file], items = wdChar(file, who), garage = who === 'lucia' ? S.garage[file] : null;
+    const character = section => section?.characters?.find(c => c.key === who);
+    const guns = character(detail?.guns);
+    const source = [items, garage, guns, character(detail?.missingAmmo), character(detail?.consumables)]
+      .find(c => c && !c.problem && Number.isInteger(c.items));
+    if (!source) return null;
+    return source.items + (WDX ? wdEstimate(file, who).rows : 0) + (garage && !garage.failed && !garage.problem ? gaEstimate(file).rows : 0)
+      + (guns && !guns.problem ? gunTotalSlots(guns, draftOf(file).guns) : 0) + consRows(file, who) + missingAmmoRows(file, who) + ofRows(file, who);
   }
+  function inventoryAdvice(slots, info) {
+    if (slots == null || info?.itemLimit == null || slots <= info.itemLimit) return '';
+    const seen = info.itemObserved == null ? '' : ` A PS5 save held ${nf.format(info.itemObserved)} entries for one character.`;
+    return `Most saves stay within ${nf.format(info.itemLimit)} inventory entries per character.${seen} The game’s limit is unknown.`;
+  }
+  const inventoryTile = slots => slots == null ? '' : `<span class="ga-stat"><span class="ga-stat-top"><span class="lbl">Inventory slots</span><b class="fig" data-no-i18n>${nf.format(slots)}</b></span><small>Game limit unknown</small></span>`;
 
   // live capacity HUD: vehicles, free spots, inventory slots, and size / picked edits with limits
   function gaSummary(s, plan) {
-    const G = S.garage[s.file], g = gaDraft(s.file), n = gaCount(g), z = editSize(s.file), slots = luciaSlots(s.file);
-    const cars = gaVehicles(s.file, plan), max = G.maxVehicles || 40, itemMax = G.itemMax || 5328;
+    const G = S.garage[s.file], g = gaDraft(s.file), n = gaCount(g), z = editSize(s.file), slots = inventorySlots(s.file, 'lucia');
+    const cars = gaVehicles(s.file, plan), max = G.maxVehicles || 40;
     const adds = Object.keys(g.add || {}).length, rems = Object.keys(g.remove || {}).length;
     const totalSpots = [...plan.spots.values()].filter(o => !o.garage.ambient && o.garage.kind !== 'impound').length;
     const usedSpots = Math.max(0, totalSpots - plan.free);
@@ -9510,7 +9499,7 @@
     const tiles = [
       `<span class="ga-stat${cars > max ? ' is-over' : ''}"><span class="ga-stat-top"><span class="lbl">Vehicles</span><b class="fig">${esc(`${nf.format(cars)} of ${nf.format(max)}`)}</b></span>${bar(cars, max)}<small>${carSub}</small></span>`,
       `<span class="ga-stat"><span class="ga-stat-top"><span class="lbl">Free spots</span><b class="fig" data-no-i18n>${nf.format(plan.free)}</b></span>${bar(usedSpots, totalSpots || 1, 'is-cool')}<small>${totalSpots ? esc(`${nf.format(usedSpots)} of ${nf.format(totalSpots)} used`) : 'No garages yet'}</small></span>`,
-      slots != null ? `<span class="ga-stat${slots > itemMax ? ' is-over' : ''}"><span class="ga-stat-top"><span class="lbl">Inventory slots</span><b class="fig">${esc(`${nf.format(slots)} of ${nf.format(itemMax)}`)}</b></span>${bar(slots, itemMax, 'is-cool')}<small>${esc(`${nf.format(Math.max(0, itemMax - slots))} free`)}</small></span>` : '',
+      inventoryTile(slots),
       z.limit
         ? `<span class="ga-stat${z.size > z.limit ? ' is-over' : n ? ' is-active' : ''}"><span class="ga-stat-top"><span class="lbl">Size</span><b class="fig">${esc(`${mb(z.size)} / ${mb(z.limit)} MB`)}</b></span>${bar(z.size, z.limit)}<small>${z.add ? esc(`About ${kb(z.add)} KB more, ${mb(z.size)} MB in all`) : n ? esc(`${nf.format(n)} picked`) : esc(`The Autosave can hold at most ${mb(z.limit)} MB.`)}</small></span>`
         : `<span class="ga-stat${n ? ' is-active' : ''}"><span class="ga-stat-top"><span class="lbl">Picked</span><b class="fig" data-no-i18n>${nf.format(n)}</b></span>${bar(n ? 1 : 0, 1, 'is-gold')}<small>${z.add ? esc(`About ${kb(z.add)} KB more, ${mb(z.size)} MB in all`) : n ? esc(n === 1 ? '1 change not saved yet' : `${nf.format(n)} changes not saved yet`) : 'No changes yet'}</small></span>`,
@@ -9518,7 +9507,8 @@
     const warn = [];
     if (z.limit && z.add && z.size > z.limit) warn.push(`<div class="callout danger">${esc(`The Autosave can hold at most ${mb(z.limit)} MB. That’s more than the Autosave can take. Pick fewer cars and garages, or add them to a manual save instead.`)}</div>${autosaveNote(s.file)}`);
     if (cars > max) warn.push(`<div class="callout danger">${esc(`More than the ${nf.format(max)} vehicles the phone lists. Pick fewer cars.`)}</div>`);
-    if (slots != null && slots > itemMax) warn.push(`<div class="callout danger">${esc(`There isn’t room in the inventory for all of these. Save Garage fills a character’s inventory up to ${nf.format(itemMax)} slots, the most a save has been tested with on a PS5. Pick fewer.`)}</div>`);
+    const advice = inventoryAdvice(slots, G);
+    if (advice) warn.push(`<div class="callout">${esc(advice)}</div>`);
     return `<div class="wd-stats ga-hud">${tiles.join('')}</div>${warn.join('')}`;
   }
 
@@ -16364,7 +16354,11 @@
     const auto = s.file === AUTOSAVE && !st.localEdit && !big ? autosaveWarn('save') : '';     // 1.52.0: edits to it are easy to lose
     const localLine = localErrLine(gate, s) + (isDirty ? saveAskLine(S.saveAsk, s) + saveWaitLine(st) : '');
     const trunk = oeDraftMask(s.file) ? `<div class="job-line pb-trunk">${ic('car')}<span>${esc(MASK_TIP)}</span></div>` : '';   // 1.55.0: an edited outfit holds a mask
-    const full = html + localLine + jobLine + big + auto + trunk + (S.copyOpen ? copyPanel(st, s) : '') + review;
+    const detail = S.detail[s.file];
+    const info = [detail?.guns, S.items[s.file], S.garage[s.file], detail?.consumables, detail?.missingAmmo].find(x => x?.itemLimit != null);
+    const advice = isDirty && info && inventoryAdvice(Math.max(inventorySlots(s.file, 'lucia') ?? 0, inventorySlots(s.file, 'jason') ?? 0), info);
+    const inventory = advice ? `<div class="job-line"><span>${esc(advice)}</span></div>` : '';
+    const full = html + localLine + jobLine + big + auto + trunk + inventory + (S.copyOpen ? copyPanel(st, s) : '') + review;
     if (pendingEl.dataset.html !== full) {
       const had = pendingEl.querySelector('.sv3-msg')?.outerHTML || '';
       pendingEl.innerHTML = full; pendingEl.dataset.html = full;

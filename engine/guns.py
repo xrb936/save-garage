@@ -49,7 +49,6 @@ CHECKED BEFORE AND AFTER (refused with FeatureError, nothing written)
     with more Items entries than money.ITEM_LIMIT (4,095) isn't damaged, only over the usual size: the game itself
     wrote 4,850 for one character. invrepair.py repairs the cases that are safe to undo (a row written twice exactly
     alike, an Items entry listed twice) and names the rest.
-  item_limit: Items would pass money.ITEM_MAX (5,328: the game wrote 4,850, and 5,328 loaded on a PS5; see money.py).
   not_offered: a gun that can't be added to that character. bad_request: a choice that isn't understood.
   verify_failed: the result isn't the old inventory plus exactly the new rows.
   weapons_lost: after the whole edit (guns, finishes, parts, legendary kits, discovery and the unlock lists), a row a
@@ -225,7 +224,6 @@ THROWN_COLUMNS = {J(sp): v for sp, v in gundata.THROWN_COLUMNS.items()}
 # 1.55.0: the guns and thrown weapons new in this version, marked new and not tested on a PS5 (NEW IN 1.55.0)
 NEW_155 = frozenset(gamekits.NEW_155) | frozenset(gundata.THROWN_155)
 _ITEMS_BY_HASH = {J(n): n for n in itemnames.ITEM_NAMES}
-ITEM_LIMIT, ITEM_RESERVE, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_RESERVE, money.ITEM_MAX
 _HEX = re.compile(r'(?:0x)?([0-9a-fA-F]{8})')
 _HIST = re.compile(r'0x[0-9a-f]{8}')
 
@@ -659,7 +657,6 @@ def read(b):
             continue
         view = views[who]
         c['items'] = len(view['items'])
-        c['itemsFree'] = max(0, ITEM_MAX - len(view['items']))
         full = _ext_plan(view, who, 'all', 'all', True)             # what finishes and parts could still go under the guns it has
         plain = _ext_plan(view, who, 'all', 'all', False)
         c['finishes'] = {'guns': len(plain['guns']), 'variants': len(plain['seen']), 'named': len(full['named']),
@@ -704,7 +701,8 @@ def read(b):
     cands = _weapon_candidates()
     disc = None if found is None else {'missing': sum(1 for h, g in cands.items() if g == 'seen' and h not in found),
                                        'missingNamedFinishes': sum(1 for h, g in cands.items() if g == 'named-finish' and h not in found)}
-    return {'feature': FEATURE, 'characters': chars, 'discover': disc, 'itemLimit': ITEM_LIMIT, 'itemReserve': ITEM_RESERVE, 'itemMax': ITEM_MAX,
+    return {'feature': FEATURE, 'characters': chars, 'discover': disc, 'itemLimit': money.ITEM_LIMIT,
+            'itemObserved': money.ITEM_OBSERVED, 'itemReserve': 0, 'itemMax': None,
             'notOffered': {who: [dict(zip(('label', 'kind'), _label(sp)), id=fl.hexid(J(sp))) for sp in gundata.NOT_OFFERED[who]]
                            for who, _, _ in CHARACTERS},
             'legendaryWorking': LEGENDARY_WORKING, 'addWorking': ADD_WORKING, 'addedTo': ADDED_TO, 'risk': 'experimental',
@@ -965,9 +963,6 @@ def _write_kits(t, invs, views, plans):
     ids]}} into the inventory section text t: the kit rows (1, equipped as planned), the planned kits unequipped, the
     award ids appended to AwardIds with a count of 1, then checks that nothing else changed. (new text, {who: {guid of
     an unequipped kit}})."""
-    for who, p in plans.items():
-        if len(views[who]['items']) + len(p['rows']) > ITEM_MAX:
-            raise fl.FeatureError('item_limit')
     t2 = t
     unequipped = {}
     for who, p in plans.items():
@@ -1364,8 +1359,6 @@ def _add_guns(b, want):
                         any_experimental = True
         if not add:
             continue
-        if len(view['items']) + sum(wp['rows'] for wp in add) > ITEM_MAX:
-            raise fl.FeatureError('item_limit')
         plan[who] = (view, add)
     if not plan:
         return b, [], [], False
@@ -1549,8 +1542,6 @@ def _extend(b, extra):
         plan = _ext_plan(view, who, extra['variants'].get(who), extra['mods'].get(who), extra['named'], extra['legendary'].get(who))
         if not plan['rows']:
             continue
-        if len(view['items']) + len(plan['rows']) > ITEM_MAX:
-            raise fl.FeatureError('item_limit')
         plans[who] = (view, plan)
     if not plans:
         return b, [], [], []

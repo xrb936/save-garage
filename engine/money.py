@@ -85,9 +85,8 @@ TIERS = ('standard', 'silver', 'gold', 'black')         # the highest own box th
 # no game-written save seen so far has a second row under the box, and Save Garage's stacks were never tested on a PS5:
 # a player on 1.30.0 with about $2,000,000 in the bank couldn't make a phone payment with them (GitHub issue #8). So they
 # may not be spendable: scan's 'max' is the own boxes, and patch only goes past them, up to 'maxStacks', for a change
-# that asks with 'stacks': True. Every new row needs an Items entry, and an inventory's Items array holds at most 4,095,
-# so ITEM_RESERVE entries are always left free for items the game adds later. BANK_CEILING keeps the signed 32-bit
-# ledger and stats far from overflowing. Rows emptied by a lower balance stay in place (at 0) and are filled again first.
+# that asks with 'stacks': True. BANK_CEILING keeps the signed 32-bit ledger and stats far from overflowing.
+# Rows emptied by a lower balance stay in place (at 0) and are filled again first.
 STACK_BOX, STACK_SLOT, STACK_MAX = 0x33894998, 0x81cc2559, 85000
 # At most STACK_CAP extra stacks count toward the limit. A player who filled the bank to $273,630,000 (its own $100,000
 # and 3,218 stacks) found the game nearly froze whenever it paid, buying or customising a weapon, until the bank went
@@ -95,16 +94,13 @@ STACK_BOX, STACK_SLOT, STACK_MAX = 0x33894998, 0x81cc2559, 85000
 # save already has (versions up to 1.32.0 made them) don't count, so any edit of such a bank brings it under the cap,
 # and the rows it no longer needs are emptied.
 STACK_CAP = 100
-ITEM_LIMIT, ITEM_RESERVE = 4095, 300
-# The most Items entries guns.py, items.py and garage.py fill one character's inventory to (pull request #89, xrb936):
-# the game itself wrote 4,850 for Lucia (a PS5 manual save and Autosave after in-game weapon purchases, in a playthrough
-# edited before; the game read and wrote them again), and a save the editor filled to 5,328 with the missing weapon
-# equipment loaded and played on that player's PS5. Before 1.45.0 this was 4,422, the most then seen in a game-written
-# save. A second player's PS5 agrees (pull request #103, Flailes, superseded by #89): a save filled to 5,198 Items
-# entries for Lucia and 4,927 for Jason with every catalogue garment was loaded, played and written by the game twice,
-# keeping every garment (5,198 / 4,929, then 5,198 / 4,931). Past ITEM_LIMIT an inventory is over the usual size, not damaged; the Wardrobe's "Unlock all clothing" still stops
-# at ITEM_LIMIT, and the extra bank stacks keep to ITEM_LIMIT less ITEM_RESERVE.
-ITEM_MAX = 5328
+ITEM_LIMIT = 4095               # usual count shown as a warning for each character's inventory
+# Pull request #89 (xrb936): the game wrote 4,850 entries after weapon purchases. A save with 5,328
+# entries loaded and played on that player's PS5. Pull request #103 (Flailes): a second PS5 kept
+# every catalogue garment through two saves, with 5,198 entries for Lucia and up to 4,931 for Jason.
+# Two later game saves downloaded from a PS5, from a playthrough with earlier edits, held 5,728
+# entries for Lucia and 4,804 for Jason. The game limit is unknown.
+ITEM_OBSERVED = 5728
 BANK_CEILING = 999999999
 # Family Savings' boxes. Under checking (where only earlier versions of this editor put them) the game does not spend from them.
 SAVINGS_BOXES = {0xcfefdcf1, 0xb84a2da6} | {box for box, _, _ in BIG_BOXES}
@@ -465,28 +461,14 @@ def _box_limit(boxes):
     return _own_limit(boxes) + STACK_MAX * _stack_count(boxes)
 
 
-def _new_stacks(boxes, items_n):
-    """How many new 85,000 stacks fit: Items entries left above the reserve, less the rows the own boxes still need.
-    None when the save has no 85,000 box (the game adds it later in the story; Save Garage never adds one)."""
-    if not any(x['box'] == STACK_BOX for x in boxes):
-        return None
-    need = sum(1 for box in _checking_caps(boxes) for x in boxes if x['box'] == box and x['money_row'] is None)
-    return max(0, ITEM_LIMIT - ITEM_RESERVE - items_n - need)
-
-
-def _limit(kind, boxes, items_n=0):
-    """The most an account can hold. Checking with stacks (scan's 'maxStacks'): the capacity of the own boxes the save has
-    (it gets no new boxes) and of the stacks it has, plus 85,000 for every stack that still fits under its 85,000 box,
-    with at most STACK_CAP stacks in all and at most BANK_CEILING. Savings: every box it can have, since missing ones are
-    added."""
+def _limit(kind, boxes):
+    """Checking can use extra stacks only under its existing 85,000 box. Savings can add missing boxes."""
     if kind == 'bank':
-        have = _stack_count(boxes)
-        lim = _own_limit(boxes) + STACK_MAX * min(have, STACK_CAP)
-        n = _new_stacks(boxes, items_n)
-        if n:
-            n = min(n, max(0, STACK_CAP - have))
-            lim = max(min(lim + STACK_MAX * n, BANK_CEILING), lim)
-        return lim
+        own = _own_limit(boxes)
+        if not any(x['box'] == STACK_BOX for x in boxes):
+            return own
+        existing = own + STACK_MAX * min(_stack_count(boxes), STACK_CAP)
+        return max(existing, min(own + STACK_MAX * STACK_CAP, BANK_CEILING))
     return sum(cap for _, _, cap in ACCOUNTS[kind][1]) + sum(x['qty'] for x in boxes if x['cap'] is None)
 
 
@@ -515,12 +497,12 @@ def scan(b):
             else:
                 idx, typ = rows[0], v['slot'][rows[0]]
             item = {'inv': n, 'idx': idx, 'type': typ, 'kind': kind, 'value': sum(x['qty'] for x in boxes),
-                    'max': _own_limit(boxes) if kind == 'bank' else _limit(kind, boxes, v['items_n'])}
+                    'max': _own_limit(boxes) if kind == 'bank' else _limit(kind, boxes)}
             if empty_bank:
                 item['empty'] = True
                 item['experimental'] = True
             if kind == 'bank':      # value is what the BuckMe app shows; spendable is all but stuck, the Family Savings boxes
-                item['maxStacks'] = _limit(kind, boxes, v['items_n'])     # with extra 85,000 stacks, for a change that asks
+                item['maxStacks'] = _limit(kind, boxes)     # with extra 85,000 stacks, for a change that asks
                 item['spendable'] = sum(x['qty'] for x in boxes if not x['foreign'])
                 item['stuck'] = item['value'] - item['spendable']
                 item['boxMax'] = _box_limit(boxes)        # above this, the balance goes into new 85,000 stacks
@@ -721,25 +703,13 @@ def _set_account(txt, nth, kind, target):
     Checking is filled only in its own boxes, in the game's order, and gets no new boxes. Boxes under it that are not its
     own (left by earlier versions) are emptied, since the game does not spend from them."""
     root_item, table = ACCOUNTS[kind]
-    boxes = _account(_inventory(txt, nth), kind)
+    v = _inventory(txt, nth)
+    boxes = _account(v, kind)
     left = target - sum(x['qty'] for x in boxes if x['cap'] is None and not x['foreign'])
     if left < 0:
         raise SaveError('out_of_range')
-    v = _inventory(txt, nth)
     zero = {r: (v['qty'][r], 0) for x in boxes if x['foreign'] for r in x['rows'] if v['qty'][r]}
     own = _checking_caps(boxes) if kind == 'bank' else None
-    need, rem = 0, left
-    for box, _, cap in table:
-        if own is not None:
-            if box not in own:
-                continue
-            cap = own[box]
-        amount = min(cap, rem); rem -= amount
-        cur = next((x for x in boxes if x['box'] == box), None)
-        if amount and (cur is None or cur['money_row'] is None):
-            need += 1 if cur else 2
-    if v['items_n'] + need > ITEM_MAX:
-        raise SaveError('item_limit')
     if own is not None:         # only a box's first row is spent: extra rows under an own box (not the 85,000 box's stacks) are emptied
         zero.update({r: (v['qty'][r], 0) for x in boxes if x['box'] in own and x['box'] != STACK_BOX
                      for r in x['rows'][1:] if v['qty'][r]})
@@ -786,13 +756,6 @@ def _set_stash(txt, nth, target):
     ordered = ([x for x in boxes if x['money_row'] is not None]
                + [x for x in boxes if x['money_row'] is None and x['box'] == STASH_PREFERRED_BOX]
                + [x for x in boxes if x['money_row'] is None and x['box'] != STASH_PREFERRED_BOX])
-    need, rem = 0, target
-    for x in ordered:
-        amount = min(x['cap'], rem); rem -= amount
-        if amount and x['money_row'] is None:
-            need += 1
-    if v['items_n'] + need > ITEM_MAX:
-        raise SaveError('item_limit')
     zero = {r: (v['qty'][r], 0) for x in boxes for r in x['rows'][1:] if v['qty'][r]}
     if zero:
         txt = _set_many(txt, _qty_span(txt, nth), zero)
@@ -833,8 +796,6 @@ def _set_pending(txt, nth, target):
         return txt
     if not target:
         return txt
-    if v['items_n'] + 1 > ITEM_MAX:
-        raise SaveError('item_limit')
     txt, root_idx = _parent_index(txt, nth, v['guid'][pend['root_row']])
     txt, _, _ = _add_row(txt, nth, _inventory(txt, nth), root_idx, MONEY_CAT, PENDING_SLOT, target)
     return txt
@@ -987,8 +948,9 @@ def _fill_stacks(txt, nth, left):
     if stack is None:
         return txt, left
     changes = {}
-    for r in stack['rows'][1:]:
-        amount = min(STACK_MAX, left); left -= amount
+    for i, r in enumerate(stack['rows'][1:]):
+        amount = min(STACK_MAX, left) if i < STACK_CAP else 0
+        left -= amount
         if v['qty'][r] != amount:
             changes[r] = (v['qty'][r], amount)
     if changes:
@@ -996,7 +958,7 @@ def _fill_stacks(txt, nth, left):
     n = -(-left // STACK_MAX)
     if n <= 0:
         return txt, left
-    if _inventory(txt, nth)['items_n'] + n > ITEM_LIMIT - ITEM_RESERVE:
+    if len(stack['rows'][1:]) + n > STACK_CAP:
         return txt, left
     txt, box_idx = _parent_index(txt, nth, v['guid'][stack['box_row']])
     amounts = [STACK_MAX] * (n - 1) + [left - STACK_MAX * (n - 1)]

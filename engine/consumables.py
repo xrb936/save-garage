@@ -33,8 +33,8 @@ WHAT IT CHANGES (the inventory section only: no stat, no money, no other row)
 
 CHECKED BEFORE AND AFTER (refused with FeatureError, nothing written)
   inventory_damaged (guns._view's rules), consumables_layout (the inventory isn't shaped as guns._view needs, or a
-  consumable's pocket row isn't one main-list row under the character's row holding at least 1), item_limit (Items
-  would pass money.ITEM_MAX), not_offered (not one of CONSUMABLES), bad_request, guid_overflow, verify_failed (the
+  consumable's pocket row isn't one main-list row under the character's row holding at least 1),
+  not_offered (not one of CONSUMABLES), bad_request, guid_overflow, verify_failed (the
   inventory isn't the old one with exactly those quantities and rows).
 
 RISK: experimental. On a PS5 after title update 930.087.001 (30 Nov 2026) Lucia carried Adrenaline 3 and Zombix 5.
@@ -53,7 +53,6 @@ M32 = fl.M32
 Q = money.K_QTY
 POCKET = J('slotid_pocket')
 CHARACTERS, NTH, NAME = guns.CHARACTERS, guns.NTH, guns.NAME
-ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
 # (key, item, the most a character carries: the highest the game wrote on a game-made row, see above)
 CONSUMABLES = (('adrenaline', 'consumable_pocket_bullshark_001', 3),
                ('zombix', 'consumable_pocket_pills_001', 5),
@@ -94,7 +93,7 @@ class _State:
 def read(b):
     """Each character's consumables for the page (GET /api/slot's 'consumables'): how many it carries ('value', 0 without
     a row), the most ('max'), and what Max does ('state': 'add' without a row, 'raise' below the most, 'full' at it,
-    'over' above it, left alone). 'items' and 'itemsFree': the inventory's Items entries, and those left under ITEM_MAX."""
+    'over' above it, left alone). 'items' counts inventory entries."""
     t = fl.Save(b).text(SEC)
     try:
         _, invs = guns._inventories(t)
@@ -112,7 +111,6 @@ def read(b):
             chars.append(c)
             continue
         c['items'] = len(st.view['items'])
-        c['itemsFree'] = max(0, ITEM_MAX - c['items'])
         for key, nm, most in CONSUMABLES:
             h = J(nm)
             v = st.value(h)
@@ -120,7 +118,8 @@ def read(b):
             c['consumables'].append({'id': fl.hexid(h), 'key': key, 'name': nm, 'label': LABEL[h], 'value': v, 'max': most,
                                      'state': state})
         chars.append(c)
-    return {'feature': FEATURE, 'characters': chars, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX, 'risk': 'experimental'}
+    return {'feature': FEATURE, 'characters': chars, 'itemLimit': money.ITEM_LIMIT,
+            'itemObserved': money.ITEM_OBSERVED, 'itemMax': None, 'risk': 'experimental'}
 
 
 # ---------------------------------------------------------------- apply
@@ -218,8 +217,6 @@ def apply(b, choice):
             elif st.rows[h]['qty'] < MOST[h]:
                 raise_[st.rows[h]['pos']] = (st.rows[h]['qty'], MOST[h])
         if raise_ or add:
-            if len(st.view['items']) + len(add) > ITEM_MAX:
-                raise fl.FeatureError('item_limit')
             plans[who] = (st, raise_, add)
     if not plans:
         return b, []

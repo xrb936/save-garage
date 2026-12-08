@@ -29,8 +29,8 @@ WHAT IT CHANGES (the inventory section only: no stat, no money, no existing row)
 
 CHECKED BEFORE AND AFTER (refused with FeatureError, nothing written)
   inventory_damaged (guns._view's rules), ammo_layout (the inventory isn't shaped as guns._view needs, or a standard
-  ammo row isn't one main-list row under the character's row holding at least 1), item_limit (Items would pass
-  money.ITEM_MAX), not_offered (not one of STANDARD or SPECIAL), bad_request, guid_overflow, verify_failed (the inventory isn't
+  ammo row isn't one main-list row under the character's row holding at least 1),
+  not_offered (not one of STANDARD or SPECIAL), bad_request, guid_overflow, verify_failed (the inventory isn't
   the old one plus exactly those new rows).
 
 RISK: experimental. Not tested on a PS5 yet.
@@ -48,7 +48,6 @@ M32 = fl.M32
 Q = money.K_QTY
 SLOT_AMMO = guns.AMMO_SLOT
 CHARACTERS, NTH, NAME = guns.CHARACTERS, guns.NTH, guns.NAME
-ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
 
 # The ten ordinary ammo types with known full loads, in savedit.AMMO_TYPES order.
 STANDARD = tuple(t for t in savedit.AMMO_TYPES if t in savedit.AMMO_FULL)
@@ -84,7 +83,7 @@ class _State:
 def read(b):
     """Ordinary and special ammo types each character doesn't carry yet (GET /api/slot's 'missingAmmo'), with what each is
     added with ('full': the full load, or for a special type the most a save holds; 'special' true for those), and the
-    inventory's Items count and free slots under ITEM_MAX."""
+    inventory's Items count."""
     t = fl.Save(b).text(SEC)
     try:
         _, invs = guns._inventories(t)
@@ -102,14 +101,14 @@ def read(b):
             chars.append(c)
             continue
         c['items'] = len(st.view['items'])
-        c['itemsFree'] = max(0, ITEM_MAX - c['items'])
         for h in ORDER:
             kind = BY_HASH[h]
             if h not in st.rows:
                 c['missing'].append({'id': fl.hexid(h), 'type': kind, 'name': ITEM_NAME[h],
                                      'label': LABEL[h], 'full': FULL[h], 'special': kind in SPECIAL})
         chars.append(c)
-    return {'feature': FEATURE, 'characters': chars, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX, 'risk': 'experimental'}
+    return {'feature': FEATURE, 'characters': chars, 'itemLimit': money.ITEM_LIMIT,
+            'itemObserved': money.ITEM_OBSERVED, 'itemMax': None, 'risk': 'experimental'}
 
 
 # ---------------------------------------------------------------- apply
@@ -174,8 +173,6 @@ def apply(b, choice):
         st = _State(invs[NTH[who]], who)                         # a damaged inventory or another layout: refused, nothing written
         add = [h for h in wanted if h not in st.rows]
         if add:
-            if len(st.view['items']) + len(add) > ITEM_MAX:
-                raise fl.FeatureError('item_limit')
             plans[who] = (st, add)
     if not plans:
         return b, []

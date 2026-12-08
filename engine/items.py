@@ -58,12 +58,12 @@ NO STANDARD KIT (1.52.1; corepanic, 100ip, muzzylord and 0_cbz on Discord, 6 Dec
   edit (the page does that for a gun the save holds) fits the parts as before.
 
 SIZE
-  Items may go up to money.ITEM_MAX (5,328: the game wrote 4,850, and 5,328 loaded on a PS5; see money.py); past
-  money.ITEM_LIMIT (4,095) the page warns. The Autosave's size is checked for every edit in app.py (savedit.AUTOSAVE_MAX).
+  The page warns when an inventory exceeds its usual size (money.ITEM_LIMIT).
+  The Autosave's size is checked for every edit in app.py (savedit.AUTOSAVE_MAX).
 
 CHECKED BEFORE AND AFTER (refused with FeatureError, nothing written)
   inventory_damaged (guns._view's rules), items_layout (guns._view's layout checks, the wardrobe list's columns, or a
-  container an item goes under, aren't as the game writes them), item_limit, not_offered (not in the catalogue, not for
+  container an item goes under, aren't as the game writes them), not_offered (not in the catalogue, not for
   that character or not for that gun), gun_not_owned, guid_overflow, bad_request, verify_failed. (no_base_kit is
   only a skip reason now: classify() reports it, apply() leaves the part out.)
 
@@ -100,7 +100,6 @@ WHO_CODE = {'lucia': 'L', 'jason': 'J'}
 OWNED, UNOWNED, AMMO_SLOT = guns.OWNED_SLOT, guns.UNOWNED_SLOT, guns.AMMO_SLOT
 WARDROBE, WARDROBE_SLOT = J('wardrobe'), J('slotid_wardrobe')
 PHONE, PHONE_SLOT = J('phone_mod_container'), J('slotid_phone_mods')
-ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
 
 ITEMS = {int(e['id'], 16): e for e in itemcatalog.ITEMS}
 GUNS = {int(w, 16): g for w, g in itemcatalog.GUNS.items()}
@@ -203,8 +202,8 @@ def catalog():
     TRY_ON, the other characters' pieces the Outfit editor's picker lists (experimental, display only). 'onlyIn' (1.54.0):
     ONLY_IN, the families' pieces no wardrobe item exists for, and the game outfits they come with (display only)."""
     return {'tags': itemcatalog.TAGS, 'types': itemcatalog.TYPES, 'guns': itemcatalog.GUNS, 'items': SHOWN_ITEMS,
-            'labels': garmentnames.LABELS, 'families': FAMILIES_PAGE, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX,
-            'tryOn': TRY_ON, 'onlyIn': ONLY_IN}
+            'labels': garmentnames.LABELS, 'families': FAMILIES_PAGE, 'itemLimit': money.ITEM_LIMIT,
+            'itemObserved': money.ITEM_OBSERVED, 'itemMax': None, 'tryOn': TRY_ON, 'onlyIn': ONLY_IN}
 
 
 def clothing_ids(who, story=True, watches=True):
@@ -679,9 +678,6 @@ def apply(b, choice):
     laid = {}
     for who, nth in sorted(((w, NTH[w]) for w in plans), key=lambda x: x[1]):      # Lucia's GUIDs first, then Jason's
         p = plans[who]
-        n_items = len(_column(invs[nth][money.K_ITEMS]))
-        if n_items + len(p.rows) > ITEM_MAX:
-            raise fl.FeatureError('item_limit')
         laid[who] = _layout(p, invs[nth], next_guid)
     t2 = t
     for who in sorted(plans, key=lambda w: -NTH[w]):            # Jason's inventory comes later in the text: it goes first
@@ -766,7 +762,7 @@ def add_pocket_rows(b, who, ids, qty=1):
     main-list row under the character's row at slotid_pocket, Quantities qty, EquippedFlags false, its Items entry
     (row << 4) | 1 and a GUID of the console (_console). Appended column by column, then read back: the inventory must be
     the old one plus exactly these rows, and every other inventory and the rest of the section as they were.
-    -> (new bytes, number of rows added). Refused: inventory_damaged, items_layout, item_limit, guid_overflow,
+    -> (new bytes, number of rows added). Refused: inventory_damaged, items_layout, guid_overflow,
     verify_failed, bad_request."""
     if who not in NTH:
         raise fl.FeatureError('bad_request')
@@ -781,8 +777,6 @@ def add_pocket_rows(b, who, ids, qty=1):
         view = guns._view(invs[nth], who)
     except fl.FeatureError as e:
         raise fl.FeatureError('items_layout' if str(e) == 'guns_layout' else str(e)) from e
-    if len(view['items']) + len(ids) > ITEM_MAX:
-        raise fl.FeatureError('item_limit')
     high, used, low = _console(invs)
     at = [low]
 
@@ -1529,5 +1523,5 @@ def read(b):
                             for k, g in (('wardrobe', st.wardrobe), ('phone', st.phone), ('container', st.view['container']),
                                          ('root', st.view['root']))}
         chars.append(c)
-    return {'feature': FEATURE, 'characters': chars, 'guidDigits': guid_digits, 'itemLimit': ITEM_LIMIT, 'itemMax': ITEM_MAX,
-            'size': len(b), 'risk': 'experimental'}
+    return {'feature': FEATURE, 'characters': chars, 'guidDigits': guid_digits, 'itemLimit': money.ITEM_LIMIT,
+            'itemObserved': money.ITEM_OBSERVED, 'itemMax': None, 'size': len(b), 'risk': 'experimental'}

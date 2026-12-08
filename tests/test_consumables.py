@@ -87,7 +87,8 @@ class Read(unittest.TestCase):
         self.assertEqual([x['label'] for x in r['characters'][0]['consumables']],
                          ['Adrenaline', 'Zombix', 'Cigarettes', 'Macizo Cigar', 'Driip Vape', 'Joint', 'Vitality Manifestick', 'Pure Manifestick'])
         self.assertEqual(r['characters'][0]['items'], 7)                # 6 main rows and the character's row
-        self.assertEqual(r['itemMax'], 5328)
+        self.assertIsNone(r['itemMax'])
+        self.assertIsNone(r['characters'][0]['itemsFree'])
 
 
 class Apply(unittest.TestCase):
@@ -110,8 +111,9 @@ class Apply(unittest.TestCase):
         self.assertEqual(savedit.apply(self.b, {'consumables': {'lucia': 'all', 'jason': 'all'}})[0], out)
 
     def test_rows(self):
-        out, _ = C.apply(self.b, {'lucia': [fl.hexid(ZOMBIX), fl.hexid(CIGARETTES)]})
-        old, oinv = main_rows(self.b, 0)
+        b = synth.fill_inventory(self.b, 0)
+        out, _ = C.apply(b, {'lucia': [fl.hexid(ZOMBIX), fl.hexid(CIGARETTES)]})
+        old, oinv = main_rows(b, 0)
         new, ninv = main_rows(out, 0)
         self.assertEqual(len(new), len(old) + 1)
         for o, n in zip(old, new):                                    # every old row as it was, but Zombix's quantity
@@ -123,8 +125,8 @@ class Apply(unittest.TestCase):
         self.assertEqual((g & ((1 << 64) - 1)) >> 32, HIGH)          # a GUID of the console's
         self.assertEqual(ninv[M.K_ITEMS]['$data'], oinv[M.K_ITEMS]['$data'] + [(len(old) << 4) | 1])
         self.assertEqual(ninv[M.K_PARENTS], oinv[M.K_PARENTS])
-        self.assertEqual(main_rows(out, 1), main_rows(self.b, 1))     # Jason's inventory as it was
-        s0, s1 = synth.sections(self.b), synth.sections(out)
+        self.assertEqual(main_rows(out, 1), main_rows(b, 1))     # Jason's inventory as it was
+        s0, s1 = synth.sections(b), synth.sections(out)
         self.assertEqual(s0[M.SEC_STAT], s1[M.SEC_STAT])              # no stat changes
         self.assertEqual(state(out)['lucia']['adrenaline'], (0, 'add'))   # not chosen: left alone
 
@@ -151,13 +153,6 @@ class Apply(unittest.TestCase):
         self.assertEqual(code(lambda: C.apply(zero, {'lucia': 'all'})), 'consumables_layout')   # a row holding 0
         kept = save({}, {}, lucia_extra=[(ZOMBIX, J('slotid_safehouse_storage'), 4, 'sp')])   # kept elsewhere: not the pocket's
         self.assertEqual(state(kept)['lucia']['zombix'], (0, 'add'))
-        saved = C.ITEM_MAX
-        try:
-            C.ITEM_MAX = C.read(b)['characters'][0]['items']         # Lucia's inventory full: room for no new row
-            self.assertEqual(code(lambda: C.apply(b, {'lucia': [fl.hexid(ADRENALINE)]})), 'item_limit')
-            self.assertEqual(C.apply(b, {'lucia': [fl.hexid(ZOMBIX)]})[1][0]['to'], 5)  # raising a row takes no entry
-        finally:
-            C.ITEM_MAX = saved
         s = fl.Save(b)
         t = s.text(M.SEC_INV)
         i = t.index(b'"$data":[1,', t.index(b'"%s":' % M.K_ITEMS.encode()))      # Lucia's first Items entry, row 0 of the main list

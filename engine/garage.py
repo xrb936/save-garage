@@ -223,9 +223,8 @@ CHECKED BEFORE AND AFTER (refused with FeatureError, nothing written)
   garage_layout: the inventory isn't shaped as the game writes it (InventoryId, list columns and their order, equal
     column lengths, one property_storage / property_storage_impound / vehicle_storage_exclusive), or an owned property's
     rows don't match its known layout. inventory_damaged: a Guid used twice, Items not listing each row once, a parent
-    index that dangles, a ParentGuids entry without a child (a long Items array is large, not damaged). item_limit:
-    Items would pass money.ITEM_MAX as guns.py and items.py keep it (5,328), or, with a money.py that has no ITEM_MAX,
-    4,095 less the 300 kept free. vehicle_limit: more than 40 vehicles (the phone lists 40; every vehicle row counts,
+    index that dangles, a ParentGuids entry without a child (a long Items array is large, not damaged).
+    vehicle_limit: more than 40 vehicles (the phone lists 40; every vehicle row counts,
     impounded, stored and undelivered edition cars too, so it can refuse with spots free: the page says so up front since
     1.51.0, woodstret). parking_only: no free garage spot, only a story safehouse's parking, which needs experimental. no_free_spot, spot_taken, bad_spot,
     not_owned: the spot asked for. experimental_only: a story safehouse, story property, impound lot, unavailable
@@ -962,12 +961,7 @@ OMITTED_PARTS = frozenset({0x41c9fac3}) | frozenset(TRACKER_WORDS)
 VARIANT_OMITTED = OMITTED_PARTS | frozenset(TRACKER_ITEMS)
 DEFAULT_FOOTER = 2                                       # fallback terminator footer when a save has no existing vehicle record
 MAX_VEHICLES = 40
-# The Items budget, as guns.py and items.py keep it: up to money.ITEM_MAX (5,328; see money.py for what it rests on)
-# where money.py has it, else money.py's ITEM_LIMIT less the ITEM_RESERVE always left free. Past ITEM_LIMIT an
-# inventory is over the usual size, not damaged.
-ITEM_LIMIT, ITEM_RESERVE = money.ITEM_LIMIT, money.ITEM_RESERVE
-ITEM_MAX = getattr(money, 'ITEM_MAX', None)
-ITEM_BUDGET = ITEM_MAX if isinstance(ITEM_MAX, int) else ITEM_LIMIT - ITEM_RESERVE
+MAX_STANDOUT_CHILDREN = 5328                             # input validation for a single generated vehicle recipe
 GUID_GAP = 1000                                          # new GUIDs start this far above the save's highest
 EXPERIMENTAL_KINDS = ('safehouse', 'story', 'impound', 'unavailable')
 # Experimental: special vehicles the game gives no story-mode way to own (military, emergency, service), offered as an
@@ -1993,8 +1987,6 @@ def _apply_mods(b, req):
         t, v = t2, _view(t2)
     new_rows = [(p['guid'], item, slot) for p in plan for item, slot in p['add']]
     if new_rows:
-        if len(v['items']) + len(new_rows) > ITEM_BUDGET:
-            raise fl.FeatureError('item_limit')
         guids = _Guids(_context(s, v)['guids'], v['own_hi'])
         block = guids.block(len(new_rows))
         rows = [_main_row(g, pg, item, slot) for g, (pg, item, slot) in zip(block, new_rows)]
@@ -4526,7 +4518,7 @@ def _standout_build(mh, preset, recipe):
     # TRACKERS: no tracker word, no non-spawnable marker (OMITTED_PARTS), as for every car Save Garage adds
     if (not isinstance(parts, tuple) or not 0 < len(parts) <= 0xffff
             or any(not hash32(word) or word in OMITTED_PARTS or word in standout.TRACKER_PARTS for word in parts)
-            or not isinstance(children, tuple) or len(children) > ITEM_BUDGET):
+            or not isinstance(children, tuple) or len(children) > MAX_STANDOUT_CHILDREN):
         raise fl.FeatureError('invalid_standout')
     slots = {S_PROPERTY, S_AMBIENT, S_GARAGE, *SPOT, standout.tracker_slot(m['name'])}
     for child in children:
@@ -5142,8 +5134,6 @@ def _apply(b, req):
             raise fl.FeatureError('autosave_too_big')
         return out, log
     rows, records, objects = _build(v, ctx, gives, adds, upgrades)
-    if len(v['items']) + len(rows) > ITEM_BUDGET and rows:
-        raise fl.FeatureError('item_limit')
     if len(v['vehicles']) + sum(1 for r in rows if r['list'] == 2) > MAX_VEHICLES and rows:
         raise fl.FeatureError('vehicle_limit')
     # inventory
@@ -5414,8 +5404,8 @@ def read(b):
     kind and whether the save owns it, the catalogue with each model's tag and donor, the edition cars, the budgets."""
     s = fl.Save(b)
     out = {'feature': FEATURE, 'problem': None, 'risk': 'experimental', 'size': len(b), 'autosaveMax': AUTOSAVE_MAX,
-           'itemLimit': ITEM_LIMIT, 'itemReserve': ITEM_RESERVE, 'itemMax': ITEM_BUDGET, 'maxVehicles': MAX_VEHICLES,
-           'upgrades': {'supported': list(UPGRADE_ORDER),
+           'itemLimit': money.ITEM_LIMIT, 'itemObserved': money.ITEM_OBSERVED, 'itemReserve': 0, 'itemMax': None,
+           'maxVehicles': MAX_VEHICLES, 'upgrades': {'supported': list(UPGRADE_ORDER),
                         'items': [{'id': k, 'label': UPGRADES[k]['label'], 'category': UPGRADES[k]['category'],
                                    'detail': UPGRADES[k]['detail']} for k in UPGRADE_ORDER],
                         'experimental': True, 'tested': True, 'why': UPGRADES_NOTE},
@@ -5458,7 +5448,7 @@ def read(b):
     if v is not None:
         taken = _taken(v)
         out['items'] = len(v['items'])
-        out['itemsFree'] = max(0, ITEM_BUDGET - len(v['items']))
+        out['itemsFree'] = None
         vehicles = []
         main_garage = {(g['pid'], g['ambient']) for g in _garages(v)}
         try:

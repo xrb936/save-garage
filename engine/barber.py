@@ -49,7 +49,7 @@ REFUSED (FeatureError, nothing written)
   bad_request; not_offered (an id this version doesn't offer, or another character's: "That hairstyle is Jason's");
   barber_layout (the character's look entry can't be read, or every look with hair had to be skipped; detail as
   storyhair's REASONS); barber_no_hair (no look record of theirs holds hair, so there is nothing to put it on); several_rows (more than one inventory row at that slot, which
-  only an edited save has: Tools & hair's Remove button clears them); items_layout, item_limit, guid_overflow;
+  only an edited save has: Tools & hair's Remove button clears them); items_layout, guid_overflow;
   verify_failed. A single look that can't be read safely (two styles, an odd kit, a beard colour this version doesn't
   know) is skipped and listed, the others are changed.
 """
@@ -639,8 +639,6 @@ def _write_rows(it, invs, row_picks):
         high, used, low = items._console(invs2)
         for who in sorted(plans, key=lambda w: guns.NTH[w]):
             nth = guns.NTH[who]
-            if len(items._column(invs2[nth][money.K_ITEMS])) + len(plans[who].rows) > items.ITEM_MAX:
-                raise fl.FeatureError('item_limit')
             laid[who] = items._layout(plans[who], invs2[nth], next_guid)
         t2 = t
         for who in sorted(plans, key=lambda w: -guns.NTH[w]):

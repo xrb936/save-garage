@@ -138,7 +138,7 @@ CARD ITEMS (1.55.0, GitHub #121)
   quantity 1, not equipped, Items (row << 4) | 1, a GUID of the console), read back after. Sold cards (7) and cards held
   are skipped, so applying it again changes nothing. The same runs alone as the repair choice['repair'] 'card_items'
   (no table entry changes). Refused: items_layout, inventory_damaged (the character's inventory breaks guns._view's
-  rules), item_limit (past money.ITEM_MAX), verify_failed. A full give is about 475 rows, 27 to 32 kB.
+  rules), verify_failed. A full give is about 475 rows, 27 to 32 kB.
   Not tested on a PS5: whether the map clears and whether the set counts on load or only on a pickup.
 
 CARD SETS (1.55.0, experimental 'cardsets'; choice['cards'] = 'sets_but_one', needs card_items 'give')

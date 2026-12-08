@@ -433,14 +433,10 @@ class Apply(unittest.TestCase):
         self.assertEqual(log[0]['label'], 'Saved outfits added (Lucia)')
         self.assertEqual(chars(broken)['lucia']['itemsProblem'], 'inventory_damaged')
 
-    def test_item_limit(self):
-        saved = items.ITEM_MAX
-        try:
-            items.ITEM_MAX = chars(self.b)['jason']['items']                     # Jason's inventory full: room for no new row
-            self.assertEqual(code(lambda: O.apply(self.b, {'jason': [by('jason', 'Diver')['id']]})), 'item_limit')
-            self.assertEqual(O.apply(self.b, {'jason': [by('jason', 'SWAT')['id']]})[1][0]['to'], 1)   # nothing to own: fits
-        finally:
-            items.ITEM_MAX = saved
+    def test_large_inventory_can_add_outfit_garments(self):
+        large = synth.fill_inventory(self.b, 1)
+        out, _ = O.apply(large, {'jason': [by('jason', 'Diver')['id']]})
+        self.assertGreater(chars(out)['jason']['items'], 10000)
 
     def test_refusals(self):
         b = self.b
