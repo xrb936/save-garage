@@ -209,16 +209,10 @@ class Finishes(unittest.TestCase):
                 guns.apply(self.b, bad)
             self.assertEqual(str(e.exception), 'bad_request', bad)
 
-    def test_item_limit(self):
-        n = guns.read(self.b)['characters'][0]['items']
-        old = guns.ITEM_MAX
-        try:
-            guns.ITEM_MAX = n + 3
-            with self.assertRaises(fl.FeatureError) as e:
-                guns.apply(self.b, {'variants': {'lucia': 'all'}})
-            self.assertEqual(str(e.exception), 'item_limit')
-        finally:
-            guns.ITEM_MAX = old
+    def test_variants_above_observed_inventory_size(self):
+        large = synth.fill_inventory(self.b, 0)
+        out, _ = guns.apply(large, {'variants': {'lucia': 'all'}})
+        self.assertGreater(guns.read(out)['characters'][0]['items'], 10000)
 
     def test_wrong_row_is_refused(self):
         real = M.RowBatch.add_row                       # 1.53.0: the rows go in through money.RowBatch

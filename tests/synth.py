@@ -97,3 +97,24 @@ def sections(b):
     """{section hash: text} of a container."""
     s = fl.Save(b)
     return {e[0]: t for e, t in zip(s.ents, s.secs)}
+
+
+def fill_inventory(b, owner, count=10000):
+    """Fill one synthetic character inventory with valid, unrelated rows up to count."""
+    import guns
+    import money as M
+    save = fl.Save(b)
+    section = fl.payload(save.text(M.SEC_INV), M.SEC_INV)
+    inv = section[guns.K_INVS][owner]
+    main, entries = inv[M.K_MAIN], inv[M.K_ITEMS]['$data']
+    start = len(main[M.K_GUID]['$data'])
+    extra = count - len(entries)
+    assert extra >= 0
+    first_guid = main[M.K_GUID]['$data'][0] + 100000 * (owner + 1)
+    main[M.K_GUID]['$data'].extend(range(first_guid, first_guid + extra))
+    for key, value in ((M.K_PARENT, 0), (M.K_ITEM, fl.h('test_item')), (M.K_SLOT, fl.h('test_slot')), (M.K_QTY, 1)):
+        main[key]['$data'].extend([value] * extra)
+    main[M.K_FLAG].extend([False] * extra)
+    entries.extend((row << 4) | 1 for row in range(start, start + extra))
+    save.set_text(M.SEC_INV, code_section(M.SEC_INV, section))
+    return save.build()

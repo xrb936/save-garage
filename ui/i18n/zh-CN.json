@@ -6408,5 +6408,13 @@
 "Clear gang operations already found, with Experimental on, can clear it instead: its watch is marked as picked up.": "可以改用“清除已发现的帮派据点”来清除它（需开启“实验性”）：它的手表会被记为已拾取。",
 "The same goes for a hideout whose watch is already marked found as a collectible, because picking it up then doesn’t count.": "手表已被标记为已找到的收集品的据点也一样，因为这时捡起它不会被计入。",
 "That watch isn’t added to your wardrobe.": "这块手表不会加入你的衣柜。",
-"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "它已被标记为已找到的收集品，所以手表不会加入衣柜。"
+"It was already marked found as a collectible, so the watch isn’t added to the wardrobe.": "它已被标记为已找到的收集品，所以手表不会加入衣柜。",
+"Adds ordinary ammo types a character isn’t carrying yet, at a full load. Each type takes one inventory slot. Grenades, sticky bombs, Molotovs and Flash Grenades come with their weapons under Add guns, so they aren’t listed here.": "为角色添加尚未携带的普通弹药类型，并装满。每种弹药占用一个物品栏位。手雷、粘弹、燃烧瓶和闪光弹会在“添加武器”中随武器一起加入，所以这里不列出。",
+"Adds guns a character doesn’t have yet, each with the kit and default parts the game gives a gun you buy. Tested on a PS5: a Duke {0} added this way was in the car’s trunk, and Jason took it and carried it. Only guns whose parts Save Garage has seen the game write are offered, and nothing a character already has is changed. Each gun takes a few inventory slots.": "添加角色还没有的武器，每把都带有游戏随购买的武器附送的套件和原厂部件。已在 PS5 上测试：用这种方式加入的 Duke {0} 在车的后备箱里，Jason 取出并带在身上。只提供 Save Garage 见过游戏写入其部件的武器，角色已有的东西一概不会改动。每把武器占用几个物品栏位。",
+"{0} picked, using {1} inventory slots.": "已选 {0} 把，占用 {1} 个物品栏位。",
+"{0} picked, using {1} inventory slots ({2} in all).": "已选 {0} 把，占用 {1} 个物品栏位（各类武器共占 {2} 个）。",
+"Most saves stay within {0} inventory entries per character.": "大多数存档中，每个角色的物品栏条目数都在 {0} 以内。",
+"A PS5 save held {0} entries for one character.": "已有 PS5 存档为单个角色保存了 {0} 条物品记录。",
+"The game’s limit is unknown.": "游戏最多能保存多少条，目前尚不清楚。",
+"Game limit unknown": "游戏上限未知"
 }

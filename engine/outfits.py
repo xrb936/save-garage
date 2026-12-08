@@ -82,7 +82,7 @@ WHERE AN OUTFIT GOES
 
 WHAT IT CHANGES
   1. The garments of the outfits to be written that are item catalogue clothing for that character and that it lacks go
-     into its wardrobe first, through items.apply (the Wardrobe and gear section's own add path, within money.ITEM_MAX).
+     into its wardrobe first, through items.apply (the Wardrobe and gear section's own add path).
      A garment that isn't a catalogue item can't be owned: the outfit holds it as the source save does.
   2. A cleared outfit slot (one of outfitdata.OUTFIT_SLOTS, named explicitly) has the empty record written back into it
      (no kits, WardrobeName 0, flag 0), unless an outfit is placed into it in the same edit (clear + add = replace).
@@ -96,7 +96,7 @@ CHECKED BEFORE AND AFTER (refused with FeatureError, nothing written)
   outfits_layout (PlayerSavedOutfits isn't laid out exactly as above: not the two entries in that order with their 11
   keys, not the 31 slots in order, a record of any other shape, a game slot named or a game slot's empty record with a
   flag; .detail names the slot, as "outfit slot 6 (a1205245)"), not_offered, bad_request, items.apply's refusals for the garments
-  (item_limit, items_layout, inventory_damaged, guid_overflow), verify_failed (the section read back isn't the old one
+  (items_layout, inventory_damaged, guid_overflow), verify_failed (the section read back isn't the old one
   with exactly the planned outfit-slot records replaced, or step 1 changed it).
 
 UNKNOWN SLOTS: ONE ODD RECORD NO LONGER BLOCKS THE REST (1.53.0)
@@ -162,7 +162,6 @@ ENTRY_KEYS = ('$key', K_OUTFITS, '$0x6a7e136d', '$0x8272bc03', '$0x5e8a4ee1', '$
 ENTRIES = (('jason', 0x072b3ff4), ('lucia', 0xd058819f))       # the entries' order: player_jason, player_lucia
 NAME = guns.NAME
 NTH = guns.NTH
-ITEM_LIMIT, ITEM_MAX = money.ITEM_LIMIT, money.ITEM_MAX
 SLOTS = tuple(int(x, 16) for x in D.SLOTS)
 OUTFIT_SLOTS = frozenset(int(x, 16) for x in D.OUTFIT_SLOTS)
 OUTFIT_ORDER = tuple(s for s in SLOTS if s in OUTFIT_SLOTS)    # the outfit slots in the save's order
@@ -547,7 +546,7 @@ def read(b):
     a bundled outfit that fills it, or None, 'listed': False for HIDDEN, which the game doesn't list, 'leftover', 'label'
     (hex), 'labelName' (label_name: display only), 'flag', 'kits' [{'id', 'state'}]: what the record holds, so the page
     can say which slot is which (1.51.0), 'trunkPieces'}], None when the
-    section can't be read, for the Wardrobe's clear/replace controls), the inventory's Items and those left under ITEM_MAX; 'problem' when PlayerSavedOutfits can't be changed
+    section can't be read, for the Wardrobe's clear/replace controls), the inventory's Items count; 'problem' when PlayerSavedOutfits can't be changed
     (outfits_layout), 'itemsProblem' when the inventory can't (then no garment can be added)."""
     s = fl.Save(b)
     detail = None
@@ -574,7 +573,6 @@ def read(b):
             st = items._State(invs[nth], who)
             have = st.have
             c['items'] = len(st.view['items'])
-            c['itemsFree'] = max(0, ITEM_MAX - c['items'])
         except fl.FeatureError as e:
             c['itemsProblem'] = str(e)
         recs = _slots(t, spans[who]) if spans else None
@@ -621,8 +619,8 @@ def read(b):
                                          'labelName': label_name(label) if label else None, 'flag': flag,
                                          'trunkPieces': trunk_pieces(kits), 'kits': [{'id': g, 'state': st} for g, st in kits]})
         chars.append(c)
-    return {'feature': FEATURE, 'characters': chars, 'types': D.TYPES, 'slots': len(OUTFIT_SLOTS), 'limit': LIMIT, 'itemLimit': ITEM_LIMIT,
-            'itemMax': ITEM_MAX, 'risk': 'experimental'}
+    return {'feature': FEATURE, 'characters': chars, 'types': D.TYPES, 'slots': len(OUTFIT_SLOTS), 'limit': LIMIT,
+            'itemLimit': money.ITEM_LIMIT, 'itemObserved': money.ITEM_OBSERVED, 'itemMax': None, 'risk': 'experimental'}
 
 
 # ---------------------------------------------------------------- apply

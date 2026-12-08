@@ -193,7 +193,7 @@ class EmptyBank(unittest.TestCase):
         self.assertIn('ledger', [e['what'] for e in log])
 
     def test_fill_empty_bank_without_ledger_and_with_stacks(self):
-        b = money_save(tier=2, bank_money={}, ledger=[])
+        b = synth.fill_inventory(money_save(tier=2, bank_money={}, ledger=[]), 0)
         x = by_kind(b, 'bank')[0]
         out, log = M.patch(b, [{'inv': 0, 'idx': x['idx'], 'value': 0, 'newValue': 185000, 'stacks': True}])
         self.assertEqual(by_kind(out, 'bank')[0]['value'], 185000)
@@ -303,19 +303,12 @@ class BedStash(unittest.TestCase):
                          (10000, 25000, 7000))
         self.assertEqual(by_kind(out, 'bank')[0]['foreignBoxes'], 0)
 
-    def test_item_limit_refusal(self):
+    def test_large_inventory_can_fill_empty_bank_and_stash(self):
         b = money_save(tier=2, bank_money={}, stash_boxes=[(h, None) for h in STASH_BOXES])
-        old_max = M.ITEM_MAX
-        try:
-            M.ITEM_MAX = len(M._inventory(synth.sections(b)[M.SEC_INV], 0)['item'])
-            with self.assertRaises(M.SaveError) as e1:
-                M.patch(b, [{'inv': 0, 'idx': by_kind(b, 'bank')[0]['idx'], 'value': 0, 'newValue': 1000}])
-            self.assertEqual(str(e1.exception), 'item_limit')
-            with self.assertRaises(M.SaveError) as e2:
-                M.patch(b, [{'inv': 0, 'idx': by_kind(b, 'stash')[0]['idx'], 'value': 0, 'newValue': 1000}])
-            self.assertEqual(str(e2.exception), 'item_limit')
-        finally:
-            M.ITEM_MAX = old_max
+        b = synth.fill_inventory(b, 0)
+        for kind in ('bank', 'stash'):
+            out, _ = M.patch(b, [{'inv': 0, 'idx': by_kind(b, kind)[0]['idx'], 'value': 0, 'newValue': 1000}])
+            self.assertEqual(by_kind(out, kind)[0]['value'], 1000)
 
 
 class MissingAmmo(unittest.TestCase):
@@ -347,7 +340,8 @@ class MissingAmmo(unittest.TestCase):
         self.assertFalse(any(x['special'] for x in r['characters'][0]['missing'] if x['type'] == 'rifle'))
 
     def test_apply_adds_rows_under_character_and_is_idempotent(self):
-        out, log = savedit.apply(self.b, {'missingAmmo': {'lucia': [fl.hexid(J('ammo_rifle')), fl.hexid(J('ammo_sporting'))],
+        b = synth.fill_inventory(self.b, 0)
+        out, log = savedit.apply(b, {'missingAmmo': {'lucia': [fl.hexid(J('ammo_rifle')), fl.hexid(J('ammo_sporting'))],
                                                           'jason': 'all'}})
         self.assertEqual([(x['what'], x['type'], x['from'], x['to']) for x in log[:2]],
                          [('missing_ammo', 'rifle', 0, 300), ('missing_ammo', 'sporting', 0, 200)])
@@ -388,12 +382,6 @@ class MissingAmmo(unittest.TestCase):
         self.assertEqual(code(lambda: A.apply(wrong_parent, {'lucia': 'all'})), 'ammo_layout')
         zero = ammo_save({J('ammo_pistol'): 0}, {})
         self.assertEqual(code(lambda: A.apply(zero, {'lucia': 'all'})), 'ammo_layout')
-        saved_max = A.ITEM_MAX
-        try:
-            A.ITEM_MAX = A.read(b)['characters'][0]['items']
-            self.assertEqual(code(lambda: A.apply(b, {'lucia': [fl.hexid(J('ammo_rifle'))]})), 'item_limit')
-        finally:
-            A.ITEM_MAX = saved_max
         s = fl.Save(b)
         t = s.text(M.SEC_INV)
         i = t.index(b'"$data":[1,', t.index(b'"%s":' % M.K_ITEMS.encode()))

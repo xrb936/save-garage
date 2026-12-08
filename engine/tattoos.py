@@ -69,7 +69,7 @@ REFUSED (FeatureError, nothing written)
   not_offered (with a detail naming the tattoo: not a tattoo of that character's parlours, another character's, or
   not a tattoo at all), tattoo_layout (with a detail: the character's inventory, wardrobe container, an owned tattoo
   row, the look entry or a look record isn't as the game writes it, or the base look 3db5f65a has no kits yet, early in
-  the Prologue), item_limit, guid_overflow, bad_request, verify_failed.
+  the Prologue), guid_overflow, bad_request, verify_failed.
 
 RISK: not tested on a PS5. For the 100 tattoos SEEN owned and worn in a game-written save the write is the game's own
 way: tests/test_tattoos.py takes a tattoo out of such a save and puts it back, and the save comes out byte for byte
@@ -572,8 +572,6 @@ def _add(b, adds):
                             'from': '', 'to': 1, 'character': who, 'item': o['id'], 'row': row,
                             'looks': ['%08x' % k for k in add_to], 'way': o['way'], 'experimental': True})
         if new_rows:
-            if len(items._column(invs[guns.NTH[who]][money.K_ITEMS])) + len(new_rows) > items.ITEM_MAX:
-                raise fl.FeatureError('item_limit')
             new[who] = [(h, h == new_rows[-1]) for h in new_rows]   # the last new row takes the flag
             flags[who] = _flag_plan(st, rows, None)                  # from the row that had it
             states[who] = st

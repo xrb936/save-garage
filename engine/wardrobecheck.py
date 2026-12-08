@@ -79,8 +79,7 @@ def owned(b, garments):
 
 def given(edits, before=None, after=None):
     """What an earlier edit gave, {who: garment ids}: the garments its saved edits asked for (added()) that the edited
-    copy owns and the original didn't, when both copies can be read; else what it asked for. So a garment the save had
-    already, or one the edit had no room for (money.ITEM_LIMIT), is never looked for."""
+    copy owns and the original didn't, when both copies can be read; else what it asked for."""
     asked = added(edits)
     old, new = (_have(before) if before else None), (_have(after) if after else None)
     if old is None or new is None:
